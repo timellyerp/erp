@@ -73,6 +73,15 @@ export default function StudentEditPanel({
             { label: "Hostel", value: "Hosteller" },
           ]}
         />
+        <SelectInput
+          label="Staff Child (no tuition fee)"
+          value={form.isStaffChild || "No"}
+          onChange={(value) => onFieldChange("isStaffChild", value)}
+          options={[
+            { label: "No", value: "No" },
+            { label: "Yes - staff child", value: "Yes" },
+          ]}
+        />
       </div>
 
       <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">

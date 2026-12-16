@@ -5,7 +5,7 @@ import {
   includeExtraFeeOnStudentBill,
   residencyConversionStudentIds,
 } from "@/lib/fees/residencyConversion";
-import { isStudentRte, isTuitionNamedExtraFee } from "@/lib/students/studentRte";
+import { isStudentRte, isTuitionExemptStudent, isTuitionNamedExtraFee } from "@/lib/students/studentRte";
 import { computeCurrentAndPreviousFeeStats } from "@/lib/fees/computeFeeSummaryStats";
 import { activeStudentWhere } from "@/lib/students/studentStatus";
 import {
@@ -40,6 +40,7 @@ export async function loadFeeSummaryPage(schoolId: string, take: number, cursor:
           id: true,
           status: true,
           residencyType: true,
+          isStaffChild: true,
           class: { select: { id: true, name: true, section: true } },
           user: { select: { id: true, name: true, email: true } },
         },
@@ -258,7 +259,11 @@ export async function loadFeeSummaryPage(schoolId: string, take: number, cursor:
     const applicableExtraFees = extraFees.filter((ef) => {
       if (!includeExtraFeeOnStudentBill(ef, residency, studentId, convertedStudentIds))
         return false;
-      if (isStudentRte(residency) && isTuitionNamedExtraFee(ef.name)) return false;
+      if (
+        isTuitionExemptStudent({ residencyType: residency, isStaffChild: fee.student.isStaffChild }) &&
+        isTuitionNamedExtraFee(ef.name)
+      )
+        return false;
       if (ef.targetType === "SCHOOL") return true;
       if (ef.targetType === "CLASS") return !!classId && ef.targetClassId === classId;
       if (ef.targetType === "SECTION")
@@ -272,7 +277,11 @@ export async function loadFeeSummaryPage(schoolId: string, take: number, cursor:
 
     for (let i = 0; i < baseComponents.length; i++) {
       const headKey = `BASE:${i}`;
-      const snapshotDue = isStudentRte(residency) ? 0 : baseComponents[i].amount * structMult;
+      const snapshotDue =
+        isStudentRte(residency) ||
+        (fee.student.isStaffChild && isTuitionNamedExtraFee(baseComponents[i].name))
+          ? 0
+          : baseComponents[i].amount * structMult;
       const paidAlloc = netPaidByStudentHead.get(`${studentId}|${headKey}`) ?? 0;
       const paidLegacy = totalSnapshotDue > 0 ? legacyPaidTotal * (snapshotDue / totalSnapshotDue) : 0;
       const paidBefore = Math.max(paidAlloc + paidLegacy, 0);

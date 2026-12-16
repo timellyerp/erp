@@ -62,6 +62,12 @@ export default function useStudentEditDelete({
           apaarId: data.student.apaarId || prev.apaarId,
           gender: data.student.gender || prev.gender,
           residencyType: data.student.residencyType || prev.residencyType,
+          isStaffChild:
+            typeof data.student.isStaffChild === "boolean"
+              ? data.student.isStaffChild
+                ? "Yes"
+                : "No"
+              : prev.isStaffChild,
           dob: data.student.dob || prev.dob,
           classId: data.student.class?.id || prev.classId,
           section: data.student.class?.section || prev.section,
@@ -137,6 +143,7 @@ export default function useStudentEditDelete({
         address: editForm.address.trim() || undefined,
         gender: editForm.gender.trim() || undefined,
         residencyType: editForm.residencyType?.trim() || "Day Scholar",
+        isStaffChild: editForm.isStaffChild === "Yes",
         parentAadharNo: editForm.parentAadharNo.trim() || undefined,
         parentWhatsapp: editForm.parentWhatsapp.trim() || undefined,
         bankAccountNo: editForm.bankAccountNo.trim() || undefined,

@@ -20,6 +20,7 @@ export interface IStudent {
   admissionNumber?: string;
   gender?: string;
   residencyType?: string;
+  isStaffChild?: boolean;
   previousSchool?: string;
   status?: string;
   photoUrl?: string | null;

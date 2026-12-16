@@ -195,6 +195,7 @@ export async function DELETE(req: Request) {
             section: student.class?.section ?? null,
             studentId: student.id,
             residencyType: student.residencyType ?? "Day Scholar",
+            isStaffChild: student.isStaffChild,
           });
 
           const newFinalFee = storedFinalFee({ base: 0, extrasTotal: extraTotal }, fee.discountPercent, fee);

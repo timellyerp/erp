@@ -28,6 +28,7 @@ async function main() {
       id: true,
       classId: true,
       residencyType: true,
+      isStaffChild: true,
       user: { select: { name: true } },
       class: { select: { name: true, section: true } },
       fee: {
@@ -64,6 +65,7 @@ async function main() {
         classId: st.classId,
         section: st.class?.section ?? null,
         residencyType: st.residencyType,
+        isStaffChild: st.isStaffChild,
         discountPercent: st.fee.discountPercent,
         amountPaid: st.fee.amountPaid,
       },

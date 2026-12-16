@@ -62,6 +62,8 @@ export const updateStudent = (studentId: string, payload: {
   address?: string;
   gender?: string;
   residencyType?: string;
+  /** Staff child: no tuition fee. */
+  isStaffChild?: boolean;
   parentAadharNo?: string;
   parentWhatsapp?: string;
   bankAccountNo?: string;

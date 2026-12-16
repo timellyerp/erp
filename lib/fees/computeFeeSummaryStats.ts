@@ -53,6 +53,7 @@ export async function loadFeeSummaryRows(schoolId: string): Promise<{
             fatherName: true,
             phoneNo: true,
             residencyType: true,
+            isStaffChild: true,
             class: { select: { id: true, name: true, section: true } },
             user: { select: { name: true } },
           },
@@ -182,6 +183,7 @@ export async function loadFeeSummaryRows(schoolId: string): Promise<{
       parent: f.student.fatherName?.trim() || "-",
       mobile: f.student.phoneNo?.trim() || "-",
       category: f.student.residencyType,
+      isStaffChild: f.student.isStaffChild,
     };
   });
 

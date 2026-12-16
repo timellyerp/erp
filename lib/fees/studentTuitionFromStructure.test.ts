@@ -168,11 +168,20 @@ describe("sumExtraFeesForStudent legacy duplicate handling", () => {
 describe("computeStudentTuitionPartsSync", () => {
   const cache: TuitionBulkCache = {
     baseByClassId: new Map([["c1", 10000]]),
-    extraFees: [extra({ amount: 1500 })],
+    nonTuitionBaseByClassId: new Map([["c1", 2500]]),
+    extraFees: [extra({ amount: 1500 }), extra({ name: "Tuition Fee 2nd Installment", amount: 4000 })],
   };
 
   it("adds the class base and applicable extras", () => {
-    expect(computeStudentTuitionPartsSync(student, cache)).toEqual({ base: 10000, extrasTotal: 1500, totalFee: 11500 });
+    expect(computeStudentTuitionPartsSync(student, cache)).toEqual({ base: 10000, extrasTotal: 5500, totalFee: 15500 });
+  });
+
+  it("drops tuition (class base tuition and tuition-named extras) for staff children", () => {
+    expect(computeStudentTuitionPartsSync({ ...student, isStaffChild: true }, cache)).toEqual({
+      base: 2500,
+      extrasTotal: 1500,
+      totalFee: 4000,
+    });
   });
 
   it("has no base for RTE students", () => {
@@ -192,6 +201,7 @@ describe("computeStudentTuitionPartsSync", () => {
 describe("buildStudentFeeRecalcPayload", () => {
   const cache: TuitionBulkCache = {
     baseByClassId: new Map([["c1", 10000]]),
+    nonTuitionBaseByClassId: new Map([["c1", 0]]),
     extraFees: [extra({ amount: 2000 })],
   };
   const base = { id: "st1", classId: "c1", section: "A", residencyType: "Day Scholar", discountPercent: 10, amountPaid: 3000 };

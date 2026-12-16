@@ -132,6 +132,7 @@ export async function recordFastOfflineFeePayment(input: FastOfflinePaymentInput
       id: true,
       schoolId: true,
       residencyType: true,
+      isStaffChild: true,
       class: { select: { id: true, section: true } },
       fee: {
         select: {
@@ -161,6 +162,7 @@ export async function recordFastOfflineFeePayment(input: FastOfflinePaymentInput
     student: {
       id: student.id,
       residencyType: student.residencyType,
+      isStaffChild: student.isStaffChild,
       class: student.class,
     },
     migrateLumps: false,
