@@ -62,8 +62,13 @@ export async function recalculateFeeAfterDiscountApproval(
 
   const student = (await tx.student.findFirst({
     where: { id: args.studentId, schoolId: args.schoolId },
-    select: { classId: true, residencyType: true, class: { select: { section: true } } },
-  })) as { classId: string | null; residencyType: string | null; class: { section: string | null } | null } | null;
+    select: { classId: true, residencyType: true, isStaffChild: true, class: { select: { section: true } } },
+  })) as {
+    classId: string | null;
+    residencyType: string | null;
+    isStaffChild?: boolean | null;
+    class: { section: string | null } | null;
+  } | null;
 
   let parts = student
     ? await computeStudentTuitionParts(tx as unknown as TuitionDb, {
@@ -72,6 +77,8 @@ export async function recalculateFeeAfterDiscountApproval(
         section: student.class?.section ?? null,
         studentId: args.studentId,
         residencyType: student.residencyType ?? "Day Scholar",
+        // Always defined, so the tuition helper does not make its own Student lookup inside this transaction.
+        isStaffChild: Boolean(student.isStaffChild),
       })
     : { base: 0, extrasTotal: 0, totalFee: 0 };
   // No structure to rebuild from (class not set up yet): keep the stored total rather than zero it.

@@ -42,6 +42,8 @@ jest.mock("@/lib/fees/extraFeeResidencyScope", () => ({
 
 jest.mock("@/lib/students/studentRte", () => ({
   isStudentRte: () => false,
+  isStaffChildStudent: () => false,
+  isTuitionExemptStudent: () => false,
   isTuitionNamedExtraFee: () => false,
 }));
 
