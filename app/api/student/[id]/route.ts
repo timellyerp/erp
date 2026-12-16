@@ -471,6 +471,7 @@ export async function PUT(req: Request, context: RouteParams) {
     const email = typeof body.email === "string" ? body.email.trim() : undefined;
     const address = typeof body.address === "string" ? body.address.trim() || null : undefined;
     const gender = typeof body.gender === "string" ? body.gender.trim() || null : undefined;
+    const isStaffChild = typeof body.isStaffChild === "boolean" ? body.isStaffChild : undefined;
     const residencyType = normalizeResidencyType(body.residencyType);
     if (residencyType !== undefined) {
       const fromKind = residencyKind(student.residencyType);
@@ -596,6 +597,7 @@ export async function PUT(req: Request, context: RouteParams) {
     if (address !== undefined) studentUpdate.address = address;
     if (gender !== undefined) studentUpdate.gender = gender;
     if (residencyType !== undefined) studentUpdate.residencyType = residencyType;
+    if (isStaffChild !== undefined) studentUpdate.isStaffChild = isStaffChild;
     if (status !== undefined) studentUpdate.status = status;
     if (previousSchool !== undefined) studentUpdate.previousSchool = previousSchool;
     if (applicationFee !== undefined) studentUpdate.applicationFee = applicationFee;
@@ -744,9 +746,11 @@ export async function PUT(req: Request, context: RouteParams) {
     const residencyChanged =
       residencyType !== undefined &&
       residencyType !== (student.residencyType ?? null);
+    const staffChildChanged =
+      isStaffChild !== undefined && isStaffChild !== Boolean(student.isStaffChild);
     const needsFeeSync =
       effectiveStatusAfter !== STUDENT_STATUS_INACTIVE &&
-      (isReactivating || classChanged || residencyChanged);
+      (isReactivating || classChanged || residencyChanged || staffChildChanged);
 
     if (needsFeeSync) {
       void (async () => {

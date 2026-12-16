@@ -55,7 +55,7 @@ export async function detectFeeTotalsDrift(schoolId: string): Promise<FeeDriftRe
       amountPaid: true,
       remainingFee: true,
       discountPercent: true,
-      student: { select: { classId: true, residencyType: true, class: { select: { section: true } } } },
+      student: { select: { classId: true, residencyType: true, isStaffChild: true, class: { select: { section: true } } } },
     },
   });
 
@@ -93,6 +93,7 @@ export async function detectFeeTotalsDrift(schoolId: string): Promise<FeeDriftRe
         classId: fee.student.classId,
         section: fee.student.class?.section ?? null,
         residencyType: fee.student.residencyType,
+        isStaffChild: fee.student.isStaffChild,
         discountPercent: fee.discountPercent,
         amountPaid: fee.amountPaid,
       },

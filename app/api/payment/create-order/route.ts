@@ -13,7 +13,7 @@ import {
   includeExtraFeeOnStudentBill,
   residencyConversionStudentIds,
 } from "@/lib/fees/residencyConversion";
-import { isStudentRte, isTuitionNamedExtraFee } from "@/lib/students/studentRte";
+import { isStudentRte, isTuitionExemptStudent, isTuitionNamedExtraFee } from "@/lib/students/studentRte";
 import { logger } from "@/lib/logger";
 import { toClientErrorMessage } from "@/lib/errors/errorInfo";
 
@@ -116,6 +116,7 @@ export async function POST(req: Request) {
         schoolId: true,
         classId: true,
         residencyType: true,
+        isStaffChild: true,
         class: { select: { id: true, section: true } },
         phoneNo: true,
         fatherName: true,
@@ -231,10 +232,12 @@ export async function POST(req: Request) {
       });
       const residency = student.residencyType ?? "Day Scholar";
       const rte = isStudentRte(residency);
+      const staffChild = Boolean(student.isStaffChild);
+      const tuitionExempt = isTuitionExemptStudent({ residencyType: residency, isStaffChild: staffChild });
       const convertedStudentIds = residencyConversionStudentIds(extraFeesRaw);
       const extraFees = extraFeesRaw
         .filter((ef) => includeExtraFeeOnStudentBill(ef, residency, student.id, convertedStudentIds))
-        .filter((ef) => !(rte && isTuitionNamedExtraFee(ef.name)));
+        .filter((ef) => !(tuitionExempt && isTuitionNamedExtraFee(ef.name)));
 
       const getHeadKey = (h: SelectedHead) => {
         if (h.headType === "BASE_COMPONENT") return `BASE:${h.componentIndex}`;
@@ -255,7 +258,7 @@ export async function POST(req: Request) {
         ...baseComponents.map((c, idx): Head => ({
           key: `BASE:${idx}`,
           headType: "BASE_COMPONENT",
-          snapshotDue: rte ? 0 : c.amount * structMult,
+          snapshotDue: rte || (staffChild && isTuitionNamedExtraFee(c.name)) ? 0 : c.amount * structMult,
           componentIndex: idx,
           componentName: c.name,
         })),

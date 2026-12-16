@@ -14,7 +14,7 @@ import {
   residencyConversionCreditByHead,
   residencyConversionStudentIds,
 } from "@/lib/fees/residencyConversion";
-import { isStudentRte, isTuitionNamedExtraFee } from "@/lib/students/studentRte";
+import { isStudentRte, isTuitionExemptStudent, isTuitionNamedExtraFee } from "@/lib/students/studentRte";
 import { previousYearFeeHeadLabel } from "@/lib/fees/feeYearClassification";
 import { feeHeadNameMatches } from "@/lib/fees/feeReportFilters";
 
@@ -83,6 +83,8 @@ export type StudentFeeDueInput = {
   parent: string;
   mobile: string;
   category: string | null;
+  /** Staff child: no tuition head (class structure or tuition-named extras). */
+  isStaffChild?: boolean;
 };
 
 function roundMoney(n: number): number {
@@ -150,6 +152,7 @@ function applicableExtrasForDueReport(
     section: string | null;
     studentId: string;
     studentResidency: string | null | undefined;
+    isStaffChild?: boolean;
   },
   includeSchoolWideExtras: boolean
 ): ExtraFeeLite[] {
@@ -157,7 +160,11 @@ function applicableExtrasForDueReport(
   return extraFees.filter((ef) => {
     if (!includeExtraFeeOnStudentBill(ef, opts.studentResidency, opts.studentId, convertedStudentIds))
       return false;
-    if (isStudentRte(opts.studentResidency) && isTuitionNamedExtraFee(ef.name)) return false;
+    if (
+      isTuitionExemptStudent({ residencyType: opts.studentResidency, isStaffChild: opts.isStaffChild }) &&
+      isTuitionNamedExtraFee(ef.name)
+    )
+      return false;
     if (ef.targetType === "SCHOOL") return includeSchoolWideExtraInDueReport(ef, includeSchoolWideExtras);
     return extraFeeApplies(ef, opts);
   });
@@ -170,7 +177,8 @@ function extraFeeAppliesToStudentForRoster(
   convertedStudentIds: ReadonlySet<string>
 ): boolean {
   if (!includeExtraFeeOnStudentBill(ef, st.category, st.studentId, convertedStudentIds)) return false;
-  if (isStudentRte(st.category) && isTuitionNamedExtraFee(ef.name)) return false;
+  if (isTuitionExemptStudent({ residencyType: st.category, isStaffChild: st.isStaffChild }) && isTuitionNamedExtraFee(ef.name))
+    return false;
   if (ef.targetType === "SCHOOL") return includeSchoolWideExtraInDueReport(ef, includeSchoolWideExtras);
   return extraFeeApplies(ef, { classId: st.classId, section: st.section, studentId: st.studentId });
 }
@@ -355,6 +363,7 @@ function computeStudentHeads(
       section,
       studentId: fee.studentId,
       studentResidency: fee.category,
+      isStaffChild: fee.isStaffChild,
     },
     includeSchoolWideExtras
   );
@@ -362,6 +371,8 @@ function computeStudentHeads(
   const rte = isStudentRte(fee.category);
   const heads: HeadRow[] = [];
   for (let i = 0; i < baseComponents.length; i++) {
+    // Staff child: no tuition head at all (not even a zero cell).
+    if (fee.isStaffChild && !rte && isTuitionNamedExtraFee(baseComponents[i]?.name)) continue;
     const gross = rte ? 0 : Number(baseComponents[i]?.amount) || 0;
     const headKey = `BASE:${i}`;
     const snapshotDue = roundMoney(discountedSnapshotDueForHead(headKey, gross, discount));

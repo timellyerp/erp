@@ -370,6 +370,7 @@ export async function loadSchoolFeesBackupData(schoolId: string): Promise<School
             fatherName: true,
             phoneNo: true,
             residencyType: true,
+            isStaffChild: true,
             class: { select: { id: true, name: true, section: true } },
             user: { select: { name: true } },
           },
@@ -567,6 +568,7 @@ export async function loadSchoolFeesBackupData(schoolId: string): Promise<School
       parent: st.fatherName?.trim() || "-",
       mobile: st.phoneNo?.trim() || "-",
       category: st.residencyType,
+      isStaffChild: st.isStaffChild,
     };
   });
 

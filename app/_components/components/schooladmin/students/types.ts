@@ -18,6 +18,8 @@ export type StudentFormState = {
   apaarId: string;
   gender: string;
   residencyType: string;
+  /** "Yes" | "No" — staff children pay no tuition. */
+  isStaffChild?: string;
   dob: string;
   classId: string;
   section: string;

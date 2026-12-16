@@ -103,6 +103,7 @@ export async function PUT(req: Request) {
         id: true,
         classId: true,
         residencyType: true,
+        isStaffChild: true,
         fee: { select: { discountPercent: true, amountPaid: true } },
       },
     });
@@ -144,6 +145,7 @@ export async function PUT(req: Request) {
             classId,
             section: classData.section ?? null,
             residencyType: student.residencyType,
+            isStaffChild: student.isStaffChild,
             discountPercent: student.fee?.discountPercent ?? 0,
             amountPaid: student.fee?.amountPaid ?? 0,
           },

@@ -18,7 +18,7 @@ import {
   includeExtraFeeOnStudentBill,
   residencyConversionStudentIds,
 } from "@/lib/fees/residencyConversion";
-import { isStudentRte, isTuitionNamedExtraFee } from "@/lib/students/studentRte";
+import { isStudentRte, isTuitionExemptStudent, isTuitionNamedExtraFee } from "@/lib/students/studentRte";
 import { canonicalizeGatewayForStorage } from "@/lib/fees/feePaymentGateway";
 import {
   findExistingOfflinePaymentByRef,
@@ -266,10 +266,12 @@ export async function POST(req: Request) {
 
     const residency = student.residencyType ?? "Day Scholar";
     const rte = isStudentRte(residency);
+    const staffChild = Boolean(student.isStaffChild);
+    const tuitionExempt = isTuitionExemptStudent({ residencyType: residency, isStaffChild: staffChild });
     const convertedStudentIds = residencyConversionStudentIds(extraFeesRaw);
     const extraFees = extraFeesRaw
       .filter((ef) => includeExtraFeeOnStudentBill(ef, residency, student.id, convertedStudentIds))
-      .filter((ef) => !(rte && isTuitionNamedExtraFee(ef.name)));
+      .filter((ef) => !(tuitionExempt && isTuitionNamedExtraFee(ef.name)));
 
     type Head =
       | { key: string; headType: "BASE_COMPONENT"; componentIndex: number; componentName: string; snapshotDue: number }
@@ -281,7 +283,7 @@ export async function POST(req: Request) {
     const allHeads: Head[] = [];
     baseComponents.forEach((c, idx) => {
       const key = `BASE:${idx}`;
-      const preDue = rte ? 0 : Number(c.amount) || 0;
+      const preDue = rte || (staffChild && isTuitionNamedExtraFee(c.name)) ? 0 : Number(c.amount) || 0;
       allHeads.push({
         key,
         headType: "BASE_COMPONENT",

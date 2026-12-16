@@ -10,7 +10,7 @@ import {
   installmentIndexFromName,
   isInstallmentFeeName,
 } from "@/lib/fees/extraFeeInstallments";
-import { isStudentRte, isTuitionNamedExtraFee } from "@/lib/students/studentRte";
+import { isStudentRte, isTuitionExemptStudent, isTuitionNamedExtraFee } from "@/lib/students/studentRte";
 
 export type ExtraFeeRow = {
   name?: string | null;
@@ -63,16 +63,24 @@ function isLegacyInstallmentDuplicate(ef: ExtraFeeRow, allSchoolExtras: ExtraFee
 type ComponentRow = { name: string; amount: number };
 
 /** DB client slice used for tuition totals (works with `prisma` or a `$transaction` callback client). */
-export type TuitionDb = Pick<typeof prisma, "classFeeStructure" | "extraFee" | "class">;
+export type TuitionDb = Pick<typeof prisma, "classFeeStructure" | "extraFee" | "class" | "student">;
 
 /** Preloaded rows for bulk recalculate — same totals, far fewer queries. */
 export type TuitionBulkCache = {
   extraFees: ExtraFeeRow[];
   baseByClassId: Map<string, number>;
+  /** Class structure total without tuition-named components (for staff children). */
+  nonTuitionBaseByClassId: Map<string, number>;
 };
 
-function baseFromStructureComponents(components: ComponentRow[] | null | undefined): number {
-  return (components ?? []).reduce((a, c) => a + (Number(c?.amount) || 0), 0);
+function baseFromStructureComponents(
+  components: ComponentRow[] | null | undefined,
+  excludeTuition = false
+): number {
+  return (components ?? []).reduce(
+    (a, c) => a + (excludeTuition && isTuitionNamedExtraFee(c?.name) ? 0 : Number(c?.amount) || 0),
+    0
+  );
 }
 
 /** Full lump row when 1st + 2nd installment rows already exist for the same fee (same scope). */
@@ -114,6 +122,7 @@ export function sumExtraFeesForStudent(
     section: string | null;
     studentId: string | null;
     residencyType: string | null;
+    isStaffChild?: boolean;
   }
 ): number {
   const convertedStudentIds = residencyConversionStudentIds(extraFees);
@@ -132,7 +141,7 @@ export function sumExtraFeesForStudent(
     if (!includeExtraFeeOnStudentBill(ef, opts.residencyType, opts.studentId, convertedStudentIds))
       continue;
     if (shouldOmitLegacySplitDuplicate(ef, extraFees)) continue;
-    if (isStudentRte(opts.residencyType) && isTuitionNamedExtraFee(ef.name)) continue;
+    if (isTuitionExemptStudent(opts) && isTuitionNamedExtraFee(ef.name)) continue;
 
     extraTotal += ef.amount;
   }
@@ -158,14 +167,20 @@ export function shouldOmitLegacySplitHostelMessExtraForBreakdown<
   return shouldOmitLegacySplitDuplicate(ef as ExtraFeeRow, allSchoolExtras as ExtraFeeRow[]);
 }
 
-export async function sumClassBaseTuition(db: TuitionDb, classId: string | null): Promise<number> {
+export async function sumClassBaseTuition(
+  db: TuitionDb,
+  classId: string | null,
+  excludeTuition = false
+): Promise<number> {
   if (!classId) return 0;
   const structure = await db.classFeeStructure.findUnique({
     where: { classId },
     select: { components: true },
   });
-  const direct = baseFromStructureComponents(structure?.components as ComponentRow[] | null);
-  if (direct > 0) return direct;
+  const direct = baseFromStructureComponents(structure?.components as ComponentRow[] | null, excludeTuition);
+  // Without tuition a class may legitimately have no other components, so only fall back to a sibling
+  // class when this class has no structure row at all.
+  if (direct > 0 || (excludeTuition && structure)) return direct;
 
   /** Same class name, different section (e.g. LKG-A borrows from UKG or CLASS 8-B from 8-A). */
   const cls = await db.class.findUnique({
@@ -188,7 +203,7 @@ export async function sumClassBaseTuition(db: TuitionDb, classId: string | null)
     where: { classId: { in: siblingIds } },
     select: { components: true },
   });
-  return baseFromStructureComponents(donor?.components as ComponentRow[] | null);
+  return baseFromStructureComponents(donor?.components as ComponentRow[] | null, excludeTuition);
 }
 
 /** One query for all class bases — used by bulk fee recalculate only. */
@@ -213,6 +228,7 @@ export async function buildTuitionBulkCache(
 
   const uniqueClassIds = [...new Set(classIds.filter((id): id is string => Boolean(id)))];
   const baseByClassId = new Map<string, number>();
+  const nonTuitionBaseByClassId = new Map<string, number>();
   if (uniqueClassIds.length > 0) {
     const structures = await db.classFeeStructure.findMany({
       where: { classId: { in: uniqueClassIds } },
@@ -235,10 +251,11 @@ export async function buildTuitionBulkCache(
     fillMissingClassFeeStructuresFromSiblings(componentsByClassId, classMeta);
     for (const [classId, comps] of componentsByClassId) {
       baseByClassId.set(classId, baseFromStructureComponents(comps));
+      nonTuitionBaseByClassId.set(classId, baseFromStructureComponents(comps, true));
     }
   }
 
-  return { extraFees, baseByClassId };
+  return { extraFees, baseByClassId, nonTuitionBaseByClassId };
 }
 
 /**
@@ -253,12 +270,27 @@ export async function computeStudentTuitionParts(
     section: string | null;
     studentId: string | null;
     residencyType: string | null;
+    /** Staff child (no tuition). When omitted it is read from the student row. */
+    isStaffChild?: boolean;
   },
   cache?: TuitionBulkCache
 ): Promise<{ base: number; extrasTotal: number; totalFee: number }> {
+  let isStaffChild = args.isStaffChild;
+  if (isStaffChild === undefined) {
+    isStaffChild = args.studentId
+      ? Boolean(
+          (await db.student.findUnique({ where: { id: args.studentId }, select: { isStaffChild: true } }))
+            ?.isStaffChild
+        )
+      : false;
+  }
   let base = 0;
   if (args.classId) {
-    if (cache?.baseByClassId.has(args.classId)) {
+    if (isStaffChild && !isStudentRte(args.residencyType)) {
+      base =
+        cache?.nonTuitionBaseByClassId.get(args.classId) ??
+        (await sumClassBaseTuition(db, args.classId, true));
+    } else if (cache?.baseByClassId.has(args.classId)) {
       base = cache.baseByClassId.get(args.classId) ?? 0;
     } else {
       base = await sumClassBaseTuition(db, args.classId);
@@ -283,7 +315,7 @@ export async function computeStudentTuitionParts(
       },
     }));
 
-  const extrasTotal = sumExtraFeesForStudent(extraFees, args);
+  const extrasTotal = sumExtraFeesForStudent(extraFees, { ...args, isStaffChild });
   return { base, extrasTotal, totalFee: base + extrasTotal };
 }
 
@@ -294,10 +326,13 @@ export function computeStudentTuitionPartsSync(
     section: string | null;
     studentId: string | null;
     residencyType: string | null;
+    isStaffChild?: boolean;
   },
   cache: TuitionBulkCache
 ): { base: number; extrasTotal: number; totalFee: number } {
-  let base = args.classId ? (cache.baseByClassId.get(args.classId) ?? 0) : 0;
+  let base = args.classId
+    ? ((args.isStaffChild ? cache.nonTuitionBaseByClassId : cache.baseByClassId).get(args.classId) ?? 0)
+    : 0;
   if (isStudentRte(args.residencyType)) base = 0;
   const extrasTotal = sumExtraFeesForStudent(cache.extraFees, args);
   return { base, extrasTotal, totalFee: base + extrasTotal };
@@ -319,6 +354,7 @@ export function buildStudentFeeRecalcPayload(
     classId: string | null;
     section: string | null;
     residencyType: string | null;
+    isStaffChild?: boolean;
     discountPercent: number;
     amountPaid: number;
     /** Stored copy before this recalculation; lets a per-head rupee discount survive it. */
@@ -332,6 +368,7 @@ export function buildStudentFeeRecalcPayload(
       section: student.section,
       studentId: student.id,
       residencyType: student.residencyType,
+      isStaffChild: student.isStaffChild,
     },
     cache
   );
@@ -358,6 +395,7 @@ export async function computeStudentTuitionTotalFee(
     section: string | null;
     studentId: string | null;
     residencyType: string | null;
+    isStaffChild?: boolean;
   }
 ): Promise<number> {
   const p = await computeStudentTuitionParts(db, args);
@@ -436,16 +474,19 @@ export async function upsertStudentFeeFromStructure(
     amountPaid: number;
     /** Skip per-student Student lookup when bulk recalculating. */
     residencyType?: string | null;
+    isStaffChild?: boolean;
   },
   cache?: TuitionBulkCache
 ) {
   let residencyType = params.residencyType ?? null;
-  if (residencyType == null) {
+  let isStaffChild = params.isStaffChild;
+  if (residencyType == null || isStaffChild === undefined) {
     const studentRow = await db.student.findUnique({
       where: { id: params.studentId },
-      select: { residencyType: true },
+      select: { residencyType: true, isStaffChild: true },
     });
-    residencyType = studentRow?.residencyType ?? "Day Scholar";
+    residencyType = residencyType ?? studentRow?.residencyType ?? "Day Scholar";
+    isStaffChild = isStaffChild ?? Boolean(studentRow?.isStaffChild);
   }
 
   const parts = await computeStudentTuitionParts(
@@ -456,6 +497,7 @@ export async function upsertStudentFeeFromStructure(
       section: params.section,
       studentId: params.studentId,
       residencyType,
+      isStaffChild,
     },
     cache
   );

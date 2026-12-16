@@ -21,3 +21,14 @@ export function isTuitionNamedExtraFee(name: string | null | undefined): boolean
   if (!n) return false;
   return n.includes("tuition") || n.includes("tution");
 }
+
+/**
+ * Staff children pay no tuition (unlike RTE, which also zeroes the whole class structure, only
+ * tuition-named heads are removed; hostel, mess, transport and other fees stay).
+ */
+export function isTuitionExemptStudent(student: {
+  residencyType?: string | null;
+  isStaffChild?: boolean | null;
+}): boolean {
+  return Boolean(student.isStaffChild) || isStudentRte(student.residencyType);
+}

@@ -637,6 +637,8 @@ model Student {
   gender          String?
   previousSchool  String?  @db.Text
   residencyType   String?  @default("Day Scholar")
+  /// Staff child: no tuition fee (hostel, mess, transport etc. are unchanged).
+  isStaffChild    Boolean  @default(false)
   status          String   @default("Active")
   /// Subjects this student takes (from exam/syllabus catalog); empty = not set
   subjects        String[] @default([])

@@ -14,7 +14,7 @@ function roundMoney(n: number): number {
 }
 import { shouldOmitLegacySplitHostelMessExtraForBreakdown } from "@/lib/fees/studentTuitionFromStructure";
 import { defaultSplitIntoTwoInstallmentsForFeeName } from "@/lib/fees/extraFeeResidencyScope";
-import { isStudentRte, isTuitionNamedExtraFee } from "@/lib/students/studentRte";
+import { isStudentRte, isTuitionExemptStudent, isTuitionNamedExtraFee } from "@/lib/students/studentRte";
 import { formatRupee } from "@/lib/formatRupee";
 import {
   includeExtraFeeOnStudentBill,
@@ -125,6 +125,7 @@ type InternalHead =
 export type BreakdownStudentCtx = {
   id: string;
   residencyType: string | null;
+  isStaffChild?: boolean;
   class: { id: string; section: string | null } | null;
 };
 
@@ -241,6 +242,7 @@ export async function computeAdminStudentFeeBreakdown(
       select: {
         id: true,
         residencyType: true,
+        isStaffChild: true,
         class: { select: { id: true, section: true } },
       },
     }));
@@ -422,6 +424,9 @@ export async function computeAdminStudentFeeBreakdown(
 
   const residency = student.residencyType ?? "Day Scholar";
   const rte = isStudentRte(residency);
+  const staffChild = Boolean(student.isStaffChild);
+  // Staff children: tuition-named heads (class structure and extras) are not billed at all.
+  const tuitionExempt = isTuitionExemptStudent({ residencyType: residency, isStaffChild: staffChild });
   const convertedStudentIds = residencyConversionStudentIds(extraFeesRaw);
   const extraFees = dedupeExtraFeesForStudent(
     extraFeesRaw.filter((ef) =>
@@ -441,19 +446,21 @@ export async function computeAdminStudentFeeBreakdown(
           residencyType: residency,
         })
     )
-    .filter((ef) => !(rte && isTuitionNamedExtraFee(ef.name)));
+    .filter((ef) => !(tuitionExempt && isTuitionNamedExtraFee(ef.name)));
 
   const allHeads: InternalHead[] = [
-    ...baseComps.map((c, idx): InternalHead => {
+    ...baseComps.flatMap((c, idx): InternalHead[] => {
+      // Staff child: drop tuition rows entirely (RTE keeps its zero-amount rows as before).
+      if (staffChild && !rte && isTuitionNamedExtraFee(c.name)) return [];
       const key = `BASE:${idx}`;
       const preDue = rte ? 0 : Number(c.amount) || 0;
-      return {
+      return [{
         key,
         headType: "BASE_COMPONENT",
         label: c.name,
         grossDue: preDue,
         snapshotDue: discountedDue(key, preDue),
-      };
+      }];
     }),
     ...extraFees.map((ef): InternalHead => {
       const key = `EXTRA:${ef.id}`;

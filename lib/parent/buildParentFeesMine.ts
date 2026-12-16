@@ -8,7 +8,7 @@ import {
   includeExtraFeeOnStudentBill,
   residencyConversionStudentIds,
 } from "@/lib/fees/residencyConversion";
-import { isStudentRte, isTuitionNamedExtraFee } from "@/lib/students/studentRte";
+import { isStudentRte, isTuitionExemptStudent, isTuitionNamedExtraFee } from "@/lib/students/studentRte";
 import {
   getParentPortalServerCached,
   setParentPortalServerCached,
@@ -71,6 +71,7 @@ export async function buildParentFeesMine(studentId: string): Promise<ParentFees
           classId: true,
           schoolId: true,
           residencyType: true,
+          isStaffChild: true,
           class: { select: { name: true, section: true } },
           user: { select: { name: true } },
         },
@@ -83,6 +84,8 @@ export async function buildParentFeesMine(studentId: string): Promise<ParentFees
   const classId = fee.student.classId;
   const residency = fee.student.residencyType ?? "Day Scholar";
   const rte = isStudentRte(residency);
+  const staffChild = Boolean(fee.student.isStaffChild);
+  const tuitionExempt = isTuitionExemptStudent({ residencyType: residency, isStaffChild: staffChild });
   const structMult = structureMultiplierAfterDiscount(fee.discountPercent);
 
   const [components, extraFeesRaw, payments, paymentAllocations, refundAllocations] =
@@ -162,7 +165,7 @@ export async function buildParentFeesMine(studentId: string): Promise<ParentFees
   const convertedStudentIds = residencyConversionStudentIds(extraFeesRaw);
   const extraFees = extraFeesRaw
     .filter((ef) => includeExtraFeeOnStudentBill(ef, residency, studentId, convertedStudentIds))
-    .filter((ef) => !(rte && isTuitionNamedExtraFee(ef.name)));
+    .filter((ef) => !(tuitionExempt && isTuitionNamedExtraFee(ef.name)));
 
   const baseComponents =
     ((components?.components as Array<{ name: string; amount: number }>) || []).map((c) => ({
@@ -175,7 +178,7 @@ export async function buildParentFeesMine(studentId: string): Promise<ParentFees
       key: `BASE:${idx}`,
       headType: "BASE_COMPONENT" as const,
       label: c.name,
-      snapshotDue: rte ? 0 : c.amount * structMult,
+      snapshotDue: rte || (staffChild && isTuitionNamedExtraFee(c.name)) ? 0 : c.amount * structMult,
     })),
     ...extraFees.map((ef) => ({
       key: `EXTRA:${ef.id}`,

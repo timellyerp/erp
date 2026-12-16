@@ -41,7 +41,7 @@ type FeeRow = {
   discountPercent: number;
   discountFeeHeadKey: string | null;
   discountRemarks: string | null;
-  student: { classId: string | null; residencyType: string | null; class: { section: string | null } | null };
+  student: { classId: string | null; residencyType: string | null; isStaffChild: boolean; class: { section: string | null } | null };
 };
 
 export type RecalcDb = {
@@ -98,7 +98,7 @@ export async function recalculateStoredFees(
       discountPercent: true,
       discountFeeHeadKey: true,
       discountRemarks: true,
-      student: { select: { classId: true, residencyType: true, class: { select: { section: true } } } },
+      student: { select: { classId: true, residencyType: true, isStaffChild: true, class: { select: { section: true } } } },
     },
   });
   const byId = new Map(rows.map((r) => [r.studentId, r]));
@@ -125,6 +125,7 @@ export async function recalculateStoredFees(
         classId: row.student.classId,
         section: row.student.class?.section ?? null,
         residencyType: row.student.residencyType,
+        isStaffChild: row.student.isStaffChild,
         discountPercent: row.discountPercent,
         amountPaid: row.amountPaid, // never changed here
         existing: { totalFee: row.totalFee, finalFee: row.finalFee, discountFeeHeadKey: row.discountFeeHeadKey },

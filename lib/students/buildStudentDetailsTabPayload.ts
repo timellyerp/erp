@@ -66,6 +66,7 @@ export type StudentDetailsTabPayload = {
     emergencyGuardianNo: string;
     parentEmail: string;
     residencyType: string;
+    isStaffChild: boolean;
     applicationFee: number | null;
     admissionFee: number | null;
     createdAt: string;
@@ -503,6 +504,7 @@ function mapStudentToTabPayload(
       emergencyGuardianNo: student.application?.emergencyGuardianNo ?? "",
       parentEmail: student.application?.parentEmail ?? "",
       residencyType: student.residencyType ?? "Day Scholar",
+      isStaffChild: Boolean(student.isStaffChild),
       ...resolveStudentAdmissionApplicationFees(student, student.application),
       createdAt: student.createdAt?.toISOString() ?? "",
       status: student.status ?? "Active",
@@ -612,6 +614,7 @@ export async function buildStudentDetailsCoreBundle(
         student: {
           id: student.id,
           residencyType: student.residencyType,
+          isStaffChild: student.isStaffChild,
           class: student.class,
         },
         migrateLumps: false,
