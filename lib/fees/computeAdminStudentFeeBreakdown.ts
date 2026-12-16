@@ -14,7 +14,12 @@ function roundMoney(n: number): number {
 }
 import { shouldOmitLegacySplitHostelMessExtraForBreakdown } from "@/lib/fees/studentTuitionFromStructure";
 import { defaultSplitIntoTwoInstallmentsForFeeName } from "@/lib/fees/extraFeeResidencyScope";
-import { isStudentRte, isTuitionExemptStudent, isTuitionNamedExtraFee } from "@/lib/students/studentRte";
+import {
+  isStaffChildStudent,
+  isStudentRte,
+  isTuitionExemptStudent,
+  isTuitionNamedExtraFee,
+} from "@/lib/students/studentRte";
 import { formatRupee } from "@/lib/formatRupee";
 import {
   includeExtraFeeOnStudentBill,
@@ -424,7 +429,7 @@ export async function computeAdminStudentFeeBreakdown(
 
   const residency = student.residencyType ?? "Day Scholar";
   const rte = isStudentRte(residency);
-  const staffChild = Boolean(student.isStaffChild);
+  const staffChild = isStaffChildStudent({ residencyType: residency, isStaffChild: student.isStaffChild });
   // Staff children: tuition-named heads (class structure and extras) are not billed at all.
   const tuitionExempt = isTuitionExemptStudent({ residencyType: residency, isStaffChild: staffChild });
   const convertedStudentIds = residencyConversionStudentIds(extraFeesRaw);

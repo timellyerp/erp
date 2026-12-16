@@ -14,7 +14,12 @@ import {
   residencyConversionCreditByHead,
   residencyConversionStudentIds,
 } from "@/lib/fees/residencyConversion";
-import { isStudentRte, isTuitionExemptStudent, isTuitionNamedExtraFee } from "@/lib/students/studentRte";
+import {
+  isStaffChildStudent,
+  isStudentRte,
+  isTuitionExemptStudent,
+  isTuitionNamedExtraFee,
+} from "@/lib/students/studentRte";
 import { previousYearFeeHeadLabel } from "@/lib/fees/feeYearClassification";
 import { feeHeadNameMatches } from "@/lib/fees/feeReportFilters";
 
@@ -372,7 +377,12 @@ function computeStudentHeads(
   const heads: HeadRow[] = [];
   for (let i = 0; i < baseComponents.length; i++) {
     // Staff child: no tuition head at all (not even a zero cell).
-    if (fee.isStaffChild && !rte && isTuitionNamedExtraFee(baseComponents[i]?.name)) continue;
+    if (
+      isStaffChildStudent({ residencyType: fee.category, isStaffChild: fee.isStaffChild }) &&
+      !rte &&
+      isTuitionNamedExtraFee(baseComponents[i]?.name)
+    )
+      continue;
     const gross = rte ? 0 : Number(baseComponents[i]?.amount) || 0;
     const headKey = `BASE:${i}`;
     const snapshotDue = roundMoney(discountedSnapshotDueForHead(headKey, gross, discount));

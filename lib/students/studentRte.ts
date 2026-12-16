@@ -22,6 +22,19 @@ export function isTuitionNamedExtraFee(name: string | null | undefined): boolean
   return n.includes("tuition") || n.includes("tution");
 }
 
+/** Residency type "Staff Child" (stored as free text on the student, set by schools before the isStaffChild flag existed). */
+export function isStaffChildResidencyType(residencyType: string | null | undefined): boolean {
+  return String(residencyType ?? "").trim().toLowerCase().replace(/\s+/g, "") === "staffchild";
+}
+
+/** A staff child is a student flagged `isStaffChild` OR whose residency type is "Staff Child". */
+export function isStaffChildStudent(student: {
+  residencyType?: string | null;
+  isStaffChild?: boolean | null;
+}): boolean {
+  return Boolean(student.isStaffChild) || isStaffChildResidencyType(student.residencyType);
+}
+
 /**
  * Staff children pay no tuition (unlike RTE, which also zeroes the whole class structure, only
  * tuition-named heads are removed; hostel, mess, transport and other fees stay).
@@ -30,5 +43,5 @@ export function isTuitionExemptStudent(student: {
   residencyType?: string | null;
   isStaffChild?: boolean | null;
 }): boolean {
-  return Boolean(student.isStaffChild) || isStudentRte(student.residencyType);
+  return isStaffChildStudent(student) || isStudentRte(student.residencyType);
 }

@@ -8,7 +8,12 @@ import {
   includeExtraFeeOnStudentBill,
   residencyConversionStudentIds,
 } from "@/lib/fees/residencyConversion";
-import { isStudentRte, isTuitionExemptStudent, isTuitionNamedExtraFee } from "@/lib/students/studentRte";
+import {
+  isStaffChildStudent,
+  isStudentRte,
+  isTuitionExemptStudent,
+  isTuitionNamedExtraFee,
+} from "@/lib/students/studentRte";
 import {
   getParentPortalServerCached,
   setParentPortalServerCached,
@@ -84,7 +89,7 @@ export async function buildParentFeesMine(studentId: string): Promise<ParentFees
   const classId = fee.student.classId;
   const residency = fee.student.residencyType ?? "Day Scholar";
   const rte = isStudentRte(residency);
-  const staffChild = Boolean(fee.student.isStaffChild);
+  const staffChild = isStaffChildStudent({ residencyType: residency, isStaffChild: fee.student.isStaffChild });
   const tuitionExempt = isTuitionExemptStudent({ residencyType: residency, isStaffChild: staffChild });
   const structMult = structureMultiplierAfterDiscount(fee.discountPercent);
 

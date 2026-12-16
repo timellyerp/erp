@@ -18,7 +18,12 @@ import {
   includeExtraFeeOnStudentBill,
   residencyConversionStudentIds,
 } from "@/lib/fees/residencyConversion";
-import { isStudentRte, isTuitionExemptStudent, isTuitionNamedExtraFee } from "@/lib/students/studentRte";
+import {
+  isStaffChildStudent,
+  isStudentRte,
+  isTuitionExemptStudent,
+  isTuitionNamedExtraFee,
+} from "@/lib/students/studentRte";
 import { canonicalizeGatewayForStorage } from "@/lib/fees/feePaymentGateway";
 import {
   findExistingOfflinePaymentByRef,
@@ -266,7 +271,7 @@ export async function POST(req: Request) {
 
     const residency = student.residencyType ?? "Day Scholar";
     const rte = isStudentRte(residency);
-    const staffChild = Boolean(student.isStaffChild);
+    const staffChild = isStaffChildStudent({ residencyType: residency, isStaffChild: student.isStaffChild });
     const tuitionExempt = isTuitionExemptStudent({ residencyType: residency, isStaffChild: staffChild });
     const convertedStudentIds = residencyConversionStudentIds(extraFeesRaw);
     const extraFees = extraFeesRaw

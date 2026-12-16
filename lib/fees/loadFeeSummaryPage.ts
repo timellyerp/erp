@@ -5,7 +5,12 @@ import {
   includeExtraFeeOnStudentBill,
   residencyConversionStudentIds,
 } from "@/lib/fees/residencyConversion";
-import { isStudentRte, isTuitionExemptStudent, isTuitionNamedExtraFee } from "@/lib/students/studentRte";
+import {
+  isStaffChildStudent,
+  isStudentRte,
+  isTuitionExemptStudent,
+  isTuitionNamedExtraFee,
+} from "@/lib/students/studentRte";
 import { computeCurrentAndPreviousFeeStats } from "@/lib/fees/computeFeeSummaryStats";
 import { activeStudentWhere } from "@/lib/students/studentStatus";
 import {
@@ -279,7 +284,8 @@ export async function loadFeeSummaryPage(schoolId: string, take: number, cursor:
       const headKey = `BASE:${i}`;
       const snapshotDue =
         isStudentRte(residency) ||
-        (fee.student.isStaffChild && isTuitionNamedExtraFee(baseComponents[i].name))
+        (isStaffChildStudent({ residencyType: residency, isStaffChild: fee.student.isStaffChild }) &&
+          isTuitionNamedExtraFee(baseComponents[i].name))
           ? 0
           : baseComponents[i].amount * structMult;
       const paidAlloc = netPaidByStudentHead.get(`${studentId}|${headKey}`) ?? 0;

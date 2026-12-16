@@ -10,7 +10,12 @@ import {
   installmentIndexFromName,
   isInstallmentFeeName,
 } from "@/lib/fees/extraFeeInstallments";
-import { isStudentRte, isTuitionExemptStudent, isTuitionNamedExtraFee } from "@/lib/students/studentRte";
+import {
+  isStaffChildStudent,
+  isStudentRte,
+  isTuitionExemptStudent,
+  isTuitionNamedExtraFee,
+} from "@/lib/students/studentRte";
 
 export type ExtraFeeRow = {
   name?: string | null;
@@ -286,7 +291,10 @@ export async function computeStudentTuitionParts(
   }
   let base = 0;
   if (args.classId) {
-    if (isStaffChild && !isStudentRte(args.residencyType)) {
+    if (
+      isStaffChildStudent({ residencyType: args.residencyType, isStaffChild }) &&
+      !isStudentRte(args.residencyType)
+    ) {
       base =
         cache?.nonTuitionBaseByClassId.get(args.classId) ??
         (await sumClassBaseTuition(db, args.classId, true));
@@ -331,7 +339,7 @@ export function computeStudentTuitionPartsSync(
   cache: TuitionBulkCache
 ): { base: number; extrasTotal: number; totalFee: number } {
   let base = args.classId
-    ? ((args.isStaffChild ? cache.nonTuitionBaseByClassId : cache.baseByClassId).get(args.classId) ?? 0)
+    ? ((isStaffChildStudent(args) ? cache.nonTuitionBaseByClassId : cache.baseByClassId).get(args.classId) ?? 0)
     : 0;
   if (isStudentRte(args.residencyType)) base = 0;
   const extrasTotal = sumExtraFeesForStudent(cache.extraFees, args);
