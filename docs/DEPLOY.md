@@ -56,7 +56,7 @@ First superadmin creation procedure, restore-drill steps, on-call contact, and t
 `.github/workflows/deploy.yml` deploys `main` to **staging** on every push, and deploys **production** only when someone runs it by hand.
 One-time setup:
 1. GitHub > Settings > Environments: create `staging` and `production`. On `production`, add yourself as a **required reviewer** (this is the manual promote gate).
-2. Repository secret `VERCEL_TOKEN` and `VERCEL_ORG_ID`. In **each environment** add `VERCEL_PROJECT_ID` (the staging or production Vercel project) and `DIRECT_URL` (that environment's Supabase direct connection string).
+2. Repository secrets `VERCEL_TOKEN` and `VERCEL_ORG_ID`. In **each GitHub environment** add `VERCEL_PROJECT_ID` (the staging or production Vercel project). Set `DIRECT_URL` in the matching Vercel project environment; the workflow runs migrations with that project's Preview environment for staging and Production environment for production.
 3. Staging must use its own Supabase project (section 1).
 Promote flow: merge to `main` > staging deploys, migrates and health-checks > test it > Actions > Deploy > Run workflow > target `production`, ref = the commit tested on staging > approve. Rollback: Vercel > Deployments > promote the previous one.
 

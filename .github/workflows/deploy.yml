@@ -46,10 +46,7 @@ jobs:
       - name: Pull Vercel environment
         run: vercel pull --yes --environment=${{ (github.event.inputs.target || 'staging') == 'production' && 'production' || 'preview' }} --token="$VERCEL_TOKEN"
       - name: Apply database migrations
-        run: npx prisma migrate deploy
-        env:
-          DATABASE_URL: ${{ secrets.DIRECT_URL }}
-          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+        run: vercel env run --environment=${{ (github.event.inputs.target || 'staging') == 'production' && 'production' || 'preview' }} --token="$VERCEL_TOKEN" -- npx prisma migrate deploy
       - name: Build
         run: vercel build ${{ (github.event.inputs.target || 'staging') == 'production' && '--prod' || '' }} --token="$VERCEL_TOKEN"
       - name: Deploy
