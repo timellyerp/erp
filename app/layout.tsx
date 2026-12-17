@@ -20,11 +20,36 @@ const inter = localFont({
   display: "swap",
 });
 
+// Absolute base for og:image / og:url, which link previews (WhatsApp etc.) need.
+// NEXT_PUBLIC_SITE_URL wins; on Vercel, the project's production domain is used automatically.
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : "https://timelly-erp.vercel.app");
+
+const siteTitle = "Timelly - School ERP & Management Software";
+const siteDescription =
+  "Timelly is a powerful School ERP and management software for handling student data, attendance tracking, staff management, and real-time notifications. Perfect solution for modern schools and institutions.";
+
 export const metadata: Metadata = {
-  title: "Timelly - School ERP & Management Software",
-  description:
-    "Timelly is a powerful School ERP and management software for handling student data, attendance tracking,staff management, and real-time notifications. Perfect solution for modern schools and institutions.",
+  metadataBase: new URL(siteUrl),
+  title: siteTitle,
+  description: siteDescription,
   applicationName: "Timelly",
+  openGraph: {
+    type: "website",
+    siteName: "Timelly",
+    title: siteTitle,
+    description: siteDescription,
+    url: "/",
+    locale: "en_IN",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: siteTitle,
+    description: siteDescription,
+  },
   appleWebApp: {
     capable: true,
     title: "Timelly",
